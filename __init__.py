@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .audit import Report, audit, compactions
+from .audit import Report, audit, compactions, text_of
 
 _SHOWN = 6
 _WIDTH = 160
 
 
-def _reports(session_id: str) -> list[Report]:
+def _reports(session_id: str, redact) -> list[Report]:
     from hermes_constants import get_hermes_home
     from persistence.conversation.messages import TranscriptRead, TranscriptView
     from persistence_assembly import open_persistence_reader
@@ -19,7 +19,12 @@ def _reports(session_id: str) -> list[Report]:
     with open_persistence_reader(get_hermes_home()) as store:
         rows = store.messages.read_transcript(
             session_id, TranscriptRead(view=TranscriptView.ALL, include_lineage=True))
-    return [audit(before, after) for before, after in compactions([row.as_wire_row() for row in rows])]
+    rows = [row.as_wire_row() for row in rows]
+    for row in rows:
+        if row["role"] in ("user", "assistant"):
+            # Before anything is cut out of it: a fragment of a credential no longer looks like one.
+            row["content"] = redact(text_of(row["content"]))
+    return [audit(before, after) for before, after in compactions(rows)]
 
 
 def _counts(report: Report) -> str:
@@ -28,7 +33,7 @@ def _counts(report: Report) -> str:
             f"{len(report.values)} of {report.values_total} exact values")
 
 
-def _render(report: Report, redact) -> str:
+def _render(report: Report) -> str:
     lines = [f"Lost in the compaction of {_counts(report)}."]
     for title, items in (
         ("Your messages, mostly gone", report.messages[::-1]),
@@ -47,15 +52,18 @@ def _render(report: Report, redact) -> str:
         lines += ["", "Nothing you said and no exact value is missing."]
     else:
         lines += ["", "Send back whatever still matters: the agent no longer sees it."]
-    return redact("\n".join(lines))
+    return "\n".join(lines)
 
 
 def register(ctx) -> None:
     pending: set[str] = set()
 
+    def redact(text: str) -> str:
+        return ctx.redact_text(text, force=True)  # force: a chat reply leaves the machine
+
     def lost(raw_args: str = "", session_id: str = "") -> str:
         """/lost, /lost 2 (the one before), /lost all."""
-        reports = _reports(session_id) if session_id else []
+        reports = _reports(session_id, redact) if session_id else []
         if not reports:
             return "No compaction in this chat yet, so nothing was lost."
         arg = raw_args.strip().lower()
@@ -64,7 +72,7 @@ def register(ctx) -> None:
                 f"{n}. {_counts(r)}" for n, r in enumerate(reversed(reports), 1)])
         if arg and not (arg.isdigit() and 1 <= int(arg) <= len(reports)):
             return f"Use /lost, /lost all, or /lost 1 to {len(reports)}."
-        return _render(reports[-int(arg or 1)], ctx.redact_text)
+        return _render(reports[-int(arg or 1)])
 
     def on_compaction(session_id: str = "", kind: str = "", **_) -> None:
         # Runs while the compaction still holds its lock, so only take a note here.
@@ -77,7 +85,7 @@ def register(ctx) -> None:
         pending.discard(session_id)
         if not ctx.get_config("notice", True):
             return
-        reports = _reports(session_id)
+        reports = _reports(session_id, redact)
         if not reports:
             return
         values = sum(v.said_by == "you" for v in reports[-1].values)

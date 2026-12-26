@@ -16,7 +16,10 @@ class Ctx:
         self.settings, self.hooks, self.commands, self.posted = settings, {}, {}, []
 
     def get_config(self, key, default=None): return self.settings.get(key, default)
-    def redact_text(self, text, force=False): return text.replace("hunter2", "***")
+    def redact_text(self, text, force=False):
+        from agent.redact import redact_sensitive_text
+        return redact_sensitive_text(text.replace("hunter2", "***"), force=force, file_read=True,
+                                     secret_file=True, redact_url_credentials=True)
     def post_message(self, text): self.posted.append(text)
     def register_hook(self, name, fn): self.hooks[name] = fn
     def register_command(self, name, fn, **_): self.commands[name] = fn
@@ -66,6 +69,20 @@ class PluginTests(unittest.TestCase):
         ctx.hooks["post_llm_call"](session_id="s1")
         self.assertEqual(len(ctx.posted), 1)
         self.assertIn("lost 1 of your messages", ctx.posted[0])
+
+    def test_a_secret_cannot_slip_out_as_a_fragment(self):
+        # The line is cut at 160 characters; move the key across that point.
+        key = "sk-proj-" + "Ab3dE6gH9jK2mN5pQ8rS1tU4vW7xY0zA" * 2
+        self.store(*[("user", "x" * pad + " remember this deploy credential forever please " + key)
+                     for pad in range(92, 104, 2)], ("user", HEAD + "Nothing."))
+        out = self.load().commands["lost"]("", session_id="s1")
+        self.assertEqual(out.count("remember this deploy"), 6)
+        self.assertNotIn("Ab3", out)
+
+    def test_a_secret_is_not_listed_as_an_exact_value(self):
+        self.store(("user", f"Connect with `DB_PASSWORD={'Zq9' * 6}` or https://bot:{'Zq9' * 6}@host.example/feed please"),
+                   ("user", HEAD + "Nothing."))
+        self.assertNotIn("Zq9", self.load().commands["lost"]("", session_id="s1"))
 
     def fire(self, ctx):
         ctx.hooks["post_compaction"](session_id="s1", kind="summarize")

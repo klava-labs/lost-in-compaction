@@ -18,6 +18,7 @@ SCAFFOLD = ("[CONTEXT COMPACTION", "[PRIOR CONTEXT", "[Your active task list", "
             "[System:", "[SYSTEM", "[ASYNC DELEGATION", "[IMPORTANT:", "[Background", "Cronjob Response:", "[Cron delivery:",
             "You've reached the maximum number of tool-calling")
 
+_NUM = r"(?:\d{1,3}(?:[ \u00a0,.]\d{3}){1,5}(?:[.,]\d{1,6})?|\d{1,15}(?:[.,]\d{1,6})?)"
 _VALUES = (
     ("link", re.compile(r"https?://[^\s<>()\[\]{}\"'`|]+")),
     ("path", re.compile(r"(?<![\w/.:])(?:~|\.{1,2})?/[\w.@~+-]+(?:/[\w.@~+-]+)+/?")),
@@ -25,12 +26,14 @@ _VALUES = (
                         r"|toml|ini|conf|env|csv|xlsx?|docx?|pptx?|pdf|html|css|png|jpe?g|svg|zip|db|log|service)\b")),
     ("commit", re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")),
     ("date", re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{2,4})\b")),
-    ("number", re.compile(r"[$€£₽]\s?\d[\d ,.\u00a0]*\d|\b\d[\d,.\u00a0]*\s?(?:%|[$€£₽]|ms\b|sec\b|min\b|[KMGT]i?B\b)")),
+    # Every repeat is bounded, so a long run of digits cannot stall the scan.
+    ("number", re.compile(rf"[$€£₽]\s?{_NUM}|(?<![\d.,]){_NUM}\s?(?:%|[$€£₽]|(?:ms|sec|min|[KMGT]i?B)\b)")),
     ("code", re.compile(r"`([^`\n]{3,80})`")),
 )
 # Wrappers Hermes puts around a person's words; what follows them is still theirs.
 _WRAPPER = re.compile(r"^\s*\[(?:The user sent|Note:|If you need a closer look)[^\]]*\]\s*")
-_CACHE = "/.hermes/cache/"  # Hermes's own attachment copies, never typed by anyone
+# Hermes's own attachment copies, and credentials its redaction already replaced.
+_SKIP = ("/.hermes/cache/", "redacted", "***")
 _WORD = re.compile(r"[^\W_]{4,}")
 _SPACE = re.compile(r"\s+")
 
@@ -89,7 +92,7 @@ def _values(text: str) -> Iterable[tuple[str, str]]:
                 continue  # a file name inside a link is the link
             taken.append(match.span())
             value = (match.group(1) if pattern.groups else match.group(0)).strip().rstrip(".,;:!?")
-            if len(value) < 3 or _CACHE in value or (kind == "code" and value.isalpha()):
+            if len(value) < 3 or any(s in value.casefold() for s in _SKIP) or (kind == "code" and value.isalpha()):
                 continue
             yield kind, value
 

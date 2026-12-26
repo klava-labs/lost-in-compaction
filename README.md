@@ -62,7 +62,7 @@ It counts words, it does not understand them. A good paraphrase can show up as l
 ## What it touches
 
 - Reads the session database of the current profile through Hermes's own read-only reader, and only the chat you are in, including the earlier sessions it was compacted from
-- Prints your own old messages back into that chat. In a group, everyone there sees them. Secrets go through Hermes's redaction first
+- Prints your own old messages back into that chat. In a group, everyone there sees them. Hermes's redaction runs first. It hides the common shapes of keys and passwords, not every password written in a plain sentence
 - Stores nothing, sends nothing over the network, makes no model calls and never edits the summary
 
 ## Related plugins

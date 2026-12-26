@@ -87,6 +87,19 @@ class AuditTests(unittest.TestCase):
                       ("user", HEAD + "Nothing.", 5.0))
         self.assertEqual(r.values[0].times, 1)
 
+    def test_long_digit_runs_do_not_stall_the_scan(self):
+        import time
+        for text in ("1" * 60_000, "1." * 30_000, "1 " * 30_000, "$" + "1," * 30_000, "/a" * 30_000, "a." * 30_000, "a-" * 30_000,
+                     "`" + "a" * 60_000, "f" * 60_000 + "g", "[Note:" * 10_000):
+            start = time.perf_counter()
+            reports(("user", text), ("user", HEAD + "Nothing."))
+            self.assertLess(time.perf_counter() - start, 0.5, text[:12])
+
+    def test_amounts_are_still_found(self):
+        [r] = reports(("user", "Pay $4,200 now, 1 250 000 ₽ later, keep 57% and 250 ms, 16 GB"),
+                      ("user", HEAD + "Nothing."))
+        self.assertEqual({v.text for v in r.values}, {"$4,200", "1 250 000 ₽", "57%", "250 ms", "16 GB"})
+
     def test_no_summary_no_report(self):
         self.assertEqual(reports(("user", "hello there my friend agent")), [])
 
