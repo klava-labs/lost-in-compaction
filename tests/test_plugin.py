@@ -84,6 +84,14 @@ class PluginTests(unittest.TestCase):
                    ("user", HEAD + "Nothing."))
         self.assertNotIn("Zq9", self.load().commands["lost"]("", session_id="s1"))
 
+    def test_a_summary_stored_under_another_role_is_redacted_too(self):
+        self.store(("user", "Prepare the quarterly figures for the board meeting"),
+                   ("system", HEAD + f"Feed is https://bot:{'Zq9' * 6}@host.example/feed now"),
+                   ("user", HEAD + "Nothing."))
+        out = self.load().commands["lost"]("", session_id="s1")
+        self.assertIn("exact values", out)
+        self.assertNotIn("Zq9", out)
+
     def fire(self, ctx):
         ctx.hooks["post_compaction"](session_id="s1", kind="summarize")
         ctx.hooks["post_llm_call"](session_id="s1")

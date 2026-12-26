@@ -21,7 +21,7 @@ def _reports(session_id: str, redact) -> list[Report]:
             session_id, TranscriptRead(view=TranscriptView.ALL, include_lineage=True))
     rows = [row.as_wire_row() for row in rows]
     for row in rows:
-        if row["role"] in ("user", "assistant"):
+        if row["role"] != "tool":  # tool output is never shown
             # Before anything is cut out of it: a fragment of a credential no longer looks like one.
             row["content"] = redact(text_of(row["content"]))
     return [audit(before, after) for before, after in compactions(rows)]
@@ -72,7 +72,7 @@ def register(ctx) -> None:
                 f"{n}. {_counts(r)}" for n, r in enumerate(reversed(reports), 1)])
         if arg and not (arg.isdigit() and 1 <= int(arg) <= len(reports)):
             return f"Use /lost, /lost all, or /lost 1 to {len(reports)}."
-        return _render(reports[-int(arg or 1)])
+        return redact(_render(reports[-int(arg or 1)]))
 
     def on_compaction(session_id: str = "", kind: str = "", **_) -> None:
         # Runs while the compaction still holds its lock, so only take a note here.

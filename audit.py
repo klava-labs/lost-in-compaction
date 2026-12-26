@@ -65,6 +65,8 @@ def text_of(content: Any) -> str:
 
 
 def is_summary(row: dict) -> bool:
+    if row.get("role") == "tool":
+        return False  # tool output is untrusted: it must not be able to pose as a summary
     return bool(row.get("_compressed_summary")) or text_of(row.get("content")).startswith(HANDOFF)
 
 

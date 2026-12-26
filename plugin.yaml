@@ -1,6 +1,6 @@
 name: lost-in-compaction
 description: Shows what a context compaction lost - which of your messages and exact values the agent can no longer see.
-version: 0.1.1
+version: 0.1.2
 manifest_version: 2
 api_version: 1
 license: MIT
