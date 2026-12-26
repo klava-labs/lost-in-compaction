@@ -30,7 +30,7 @@ My agent kept forgetting things in long chats, and once made up a folder path. T
 ## Install
 
 ```bash
-hermes plugins install klava-agent/lost-in-compaction
+hermes plugins install klava-labs/lost-in-compaction
 ```
 
 Needs Hermes 0.23.0 or newer. It works on compactions that already happened, so try `/lost` in your longest chat right away.

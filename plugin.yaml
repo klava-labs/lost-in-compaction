@@ -4,7 +4,7 @@ version: 0.1.2
 manifest_version: 2
 api_version: 1
 license: MIT
-homepage: https://github.com/klava-agent/lost-in-compaction
+homepage: https://github.com/klava-labs/lost-in-compaction
 requires_hermes: ">=0.23.0"
 tags: [compaction, context, memory]
 provides_hooks: [post_compaction, post_llm_call]
