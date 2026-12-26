@@ -1,0 +1,12 @@
+name: lost-in-compaction
+description: Shows what a context compaction lost - which of your messages and exact values the agent can no longer see.
+version: 0.1.0
+manifest_version: 2
+api_version: 1
+license: MIT
+homepage: https://github.com/jaksoncompany888-stack/lost-in-compaction
+requires_hermes: ">=0.23.0"
+tags: [compaction, context, memory]
+provides_hooks: [post_compaction, post_llm_call]
+config_schema:
+  notice: {type: bool, default: true, description: "Post one line after a compaction that lost something you said"}
