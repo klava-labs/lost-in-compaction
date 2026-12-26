@@ -60,10 +60,10 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(first.values, [])
         self.assertEqual([v.text for v in second.values], ["https://example.com/orders/77"])
 
-    def test_russian_word_forms_match(self):
+    def test_inflected_word_forms_match(self):
         [r] = reports(
-            ("user", "Проверь поставщика упаковки и цены доставки"),
-            ("user", HEAD + "Проверили поставщиков упаковки, цену доставки."),
+            ("user", "Sprawdź dostawcę opakowań i terminy płatności"),
+            ("user", HEAD + "Sprawdzono dostawców opakowania, termin płatność."),
         )
         self.assertEqual(r.messages, [])
 
