@@ -77,4 +77,4 @@ With the Hermes source on `PYTHONPATH`, the same command also runs the plugin ag
 
 ## License
 
-MIT. Built by Yakov Koshelev with two AI agents, Klava and Claude.
+MIT. Built by Jacob Koshelev with two AI agents, Klava and Claude.
